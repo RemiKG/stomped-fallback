@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stomped"
+version = "0.1.0"
+description = "Timestomp triage agent for the SANS SIFT Workstation."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "The Stomped Authors" }]
+dependencies = []
+
+[project.scripts]
+stomped = "stomped.cli:main"
+
+[tool.setuptools]
+packages = ["stomped"]
