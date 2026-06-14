@@ -4,16 +4,23 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stomped"
-version = "0.1.0"
-description = "Timestomp triage agent for the SANS SIFT Workstation."
+version = "0.9.0"
+description = "Autonomous timestomp / anti-forensics triage agent (Pattern B MCP server) extending Protocol SIFT on the SANS SIFT Workstation."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "The Stomped Authors" }]
+keywords = ["dfir", "forensics", "ntfs", "timestomp", "mcp", "sift", "anti-forensics"]
+# Intentionally ZERO runtime Python dependencies — the MCP transport is hand-written
+# stdlib JSON-RPC. The forensic tools (SleuthKit, plaso, Volatility 3, MFTECmd,
+# bulk_extractor) and Claude Code are provided by the SANS SIFT Workstation.
 dependencies = []
 
 [project.scripts]
 stomped = "stomped.cli:main"
 
 [tool.setuptools]
-packages = ["stomped"]
+packages = ["stomped", "mcp_server", "mcp_server.ntfs"]
+
+[tool.setuptools.package-data]
+stomped = ["prompts/*.md"]
