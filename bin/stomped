@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Convenience launcher: run Stomped without installing.
+#   export PATH="$PWD/bin:$PATH" && stomped <evidence> ...
+# (or `pip install -e .` to get the `stomped` console script.)
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$HERE"
+exec python3 -m stomped "$@"
