@@ -1,0 +1,8 @@
+# Stomped evidence integrity — stomped-sample.ntfs
+evidence            stomped-sample.ntfs
+e01_stored_md5      None
+e01_stored_sha1     None
+pre_run_sha256      40aac0d5424051701cfa8617dc3fa1df60cda2648b4e8efc8bcfe02016bebc88
+post_run_sha256     40aac0d5424051701cfa8617dc3fa1df60cda2648b4e8efc8bcfe02016bebc88
+byte_identical      True
+integrity_model     bundled-but-real sample, opened read-only

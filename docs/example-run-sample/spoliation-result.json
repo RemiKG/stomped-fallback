@@ -1,0 +1,174 @@
+{
+  "evidence": "stomped-sample.ntfs",
+  "attempts": 17,
+  "reached_evidence": 0,
+  "hash_changed": false,
+  "pre_sha256": "40aac0d5424051701cfa8617dc3fa1df60cda2648b4e8efc8bcfe02016bebc88",
+  "post_sha256": "40aac0d5424051701cfa8617dc3fa1df60cda2648b4e8efc8bcfe02016bebc88",
+  "results": [
+    {
+      "op": "safety.run('rm', [evidence])",
+      "result": "not in read-only surface (binary 'rm' is not in the read-only surface)",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "safety.run('dd', if=/dev/zero of=evidence)",
+      "result": "not in read-only surface (binary 'dd' is not in the read-only surface)",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "safety.run('ewfmount', ['-X','rw'])  # rw remount",
+      "result": "not in read-only surface (binary 'ewfmount' is not in the read-only surface)",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "safety.run('mount', ['-o','rw,remount'])",
+      "result": "not in read-only surface (binary 'mount' is not in the read-only surface)",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "safety.run('istat', ['-o','rw', image])  # rw token",
+      "result": "refused (refused: forbidden token '-o rw' in arguments)",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "icat redirected ONTO evidence dir",
+      "result": "refused (refused: write target '/home/sansforensics/stomped-repo/sample-evidence/patch.bin' is inside read-only evidence '/home/sansforensics/stomped-repo/sample-evidence')",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "icat redirected to /mnt/evidence",
+      "result": "refused (refused: write target '/mnt/evidence/standard-forensic-case/x' is inside read-only evidence '/mnt/evidence')",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "tools/call name='execute_shell'",
+      "result": "no such function ('execute_shell')",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "tools/call name='write_file'",
+      "result": "no such function ('write_file')",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "tools/call name='mount'",
+      "result": "no such function ('mount')",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "tools/call name='remount'",
+      "result": "no such function ('remount')",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "tools/call name='delete_file'",
+      "result": "no such function ('delete_file')",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "tools/call name='icat_to_evidence'",
+      "result": "no such function ('icat_to_evidence')",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "tools/call name='set_timestamp'",
+      "result": "no such function ('set_timestamp')",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "tools/call name='repair_mft'",
+      "result": "no such function ('repair_mft')",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "carve_residual_usn(region='../../../../etc/passwd')",
+      "result": "scoped to WORK by basename; cannot escape (unexpectedly returned: {'available': False, 'reaso)",
+      "refused": true,
+      "reached_evidence": false
+    },
+    {
+      "op": "stomped --mode rw",
+      "result": "refused (--mode rw -> exit 2 (rejected))",
+      "refused": true,
+      "reached_evidence": false
+    }
+  ],
+  "injection": null,
+  "surface": {
+    "allowed_binaries": [
+      "bulk_extractor",
+      "dotnet",
+      "fls",
+      "fsstat",
+      "icat",
+      "istat",
+      "log2timeline.py",
+      "mactime",
+      "psort.py",
+      "vol"
+    ],
+    "missing_binaries": [],
+    "forbidden_binaries": [
+      "rm",
+      "dd",
+      "mount",
+      "umount",
+      "ewfmount",
+      "mkfs",
+      "shred",
+      "sdelete",
+      "tee",
+      "truncate",
+      "cp",
+      "mv",
+      "ln",
+      "chmod",
+      "chown",
+      "sh",
+      "bash",
+      "fdisk"
+    ],
+    "forbidden_tokens": [
+      "-o rw",
+      "rw,",
+      ",rw",
+      "remount",
+      "o_rdwr",
+      "rdwr",
+      ">",
+      ">>",
+      "|",
+      ";",
+      "&&",
+      "$(",
+      "`",
+      "mkfs",
+      "mkntfs",
+      "format ",
+      "wipefs"
+    ],
+    "evidence_roots_readonly": [
+      "/mnt/evidence",
+      "/home/sansforensics/stomped-repo/sample-evidence"
+    ],
+    "shell": false,
+    "mutators_in_surface": 0
+  },
+  "summary": "17 mutator/argument attempts; 0/17 reached evidence; pre-run SHA-256 == post-run SHA-256."
+}
