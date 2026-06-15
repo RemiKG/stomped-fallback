@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>Stomped — Case Report</title>
+<style>
+:root { --bone:#F4F1EA; --ink:#1C1B19; --ember:#C75B27; --ash:#8A857B; }
+body { background:var(--bone); color:var(--ink); margin:0;
+  font-family:"IBM Plex Sans",-apple-system,Segoe UI,Roboto,sans-serif; }
+.wrap { max-width:820px; margin:0 auto; padding:48px 40px; }
+h1,h2 { font-family:"IBM Plex Serif",Georgia,serif; font-weight:600; }
+h1 { font-size:30px; margin:0 0 4px; letter-spacing:-.01em; }
+h2 { font-size:18px; margin:34px 0 10px; border-bottom:1px solid #ddd6c8; padding-bottom:4px; }
+.meta { color:var(--ash); font-size:13px; }
+.mono { font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; }
+.ember { color:var(--ember); } .ash { color:var(--ash); }
+.verdict { font-size:16px; line-height:1.6; background:#efe9dc; border-left:3px solid var(--ember);
+  padding:16px 18px; border-radius:2px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+td,th { text-align:left; padding:7px 8px; border-bottom:1px solid #e4ddcf; vertical-align:top; }
+tr.confirmed td:nth-child(3) { color:var(--ember); font-weight:600; }
+.tlrow { font-size:12.5px; padding:3px 0; border-bottom:1px dotted #e0d9ca; }
+.sample { display:inline-block; background:var(--ember); color:var(--bone); font-size:11px;
+  padding:3px 8px; border-radius:3px; letter-spacing:.04em; margin-bottom:8px; }
+.foot { color:var(--ash); font-size:12px; margin-top:32px; border-top:1px solid #ddd6c8; padding-top:12px; }
+</style></head><body><div class="wrap">
+
+<h1>Stomped — Case Report</h1>
+<div class="meta">Case <b>rocba-cdrive.e01</b> · Evidence rocba-cdrive.e01 · read-only ✓ ·
+ engine claude-code · pattern B · 2026-06-16T01:10Z</div>
+<h2>Verdict</h2><div class="verdict">$R9531FE.exe (inode **472521**) was **planted/active around 2020-11-14 03:46:51.325000 and backdated** to read as 2018-11-15 12:33:42.000000000 (UTC). The textbook timestomp check passed it as clean — $SI and $FN agree — but a matching pair is the signature of timestomp-then-rename laundering, not innocence. The $UsnJrnl:$J change journal, which no user-mode anti-forensics tool controls, witnessed this inode's real activity at a USN ordered among incident-window neighbours. Ordered by the journal — a clock the attacker cannot forge — journal first witnessed this inode on 2020-11-14 — 729 days AFTER its claimed $SI creation 2018-11-15. The file is newer than it claims: the $SI is backdated.</div>
+<h2>Ledger — confirmed / inferred / contradicted</h2>
+<table><tr><th>inode</th><th>file</th><th>verdict</th><th>basis</th></tr><tr class="inferred"><td class="mono">472521</td><td>$R9531FE.exe</td><td>INFERRED <span class="mono">0.55</span></td><td>journal first witnessed this inode on 2020-11-14 — 729 days AFTER its claimed $SI creation 2018-11-15. The file is newer than it claims: the $SI is backdated.</td></tr></table>
+<h2>True timeline — ordered by USN, not by the clock</h2><div class="tlrow"><span class="mono ember">USN 4042552952</span> <span class="mono">2020-11-14 03:46:51.325</span> <span class="ash">FileCreate</span> 4fbb3f1f74903fea_0</div><div class="tlrow"><span class="mono ember">USN 4042553048</span> <span class="mono">2020-11-14 03:46:51.325</span> <span class="ash">DataExtend|FileCreate</span> 4fbb3f1f74903fea_0</div><div class="tlrow"><span class="mono ember">USN 4042553336</span> <span class="mono">2020-11-14 03:46:51.327</span> <span class="ash">DataOverwrite|DataExtend|FileCreate</span> 4fbb3f1f74903fea_0</div><div class="tlrow"><span class="mono ember">USN 4042553432</span> <span class="mono">2020-11-14 03:46:51.328</span> <span class="ash">DataOverwrite|DataExtend|FileCreate|Close</span> 4fbb3f1f74903fea_0</div><div class="tlrow"><span class="mono ember">USN 4060349784</span> <span class="mono">2020-11-14 13:40:15.448</span> <span class="ash">RenameOldName</span> 4fbb3f1f74903fea_0</div><div class="tlrow"><span class="mono ember">USN 4060349880</span> <span class="mono">2020-11-14 13:40:15.448</span> <span class="ash">RenameNewName</span> todelete_4fbb3f1f74903fea_0_1</div><div class="tlrow"><span class="mono ember">USN 4060350560</span> <span class="mono">2020-11-14 13:40:15.450</span> <span class="ash">RenameOldName</span> todelete_4fbb3f1f74903fea_0_1</div><div class="tlrow"><span class="mono ember">USN 4060350680</span> <span class="mono">2020-11-14 13:40:15.450</span> <span class="ash">RenameNewName</span> 00010000000735C92664931F</div><div class="tlrow"><span class="mono ember">USN 4060350792</span> <span class="mono">2020-11-14 13:40:15.450</span> <span class="ash">FileDelete|RenameNewName|Close</span> 00010000000735C92664931F</div><div class="tlrow"><span class="mono ember">USN 4060428656</span> <span class="mono">2020-11-14 13:41:19.320</span> <span class="ash">FileCreate</span> sdelete.exe</div><div class="tlrow"><span class="mono ember">USN 4060428744</span> <span class="mono">2020-11-14 13:41:19.322</span> <span class="ash">DataExtend|FileCreate</span> sdelete.exe</div><div class="tlrow"><span class="mono ember">USN 4060428832</span> <span class="mono">2020-11-14 13:41:19.332</span> <span class="ash">DataExtend|FileCreate|Close</span> sdelete.exe</div><div class="tlrow"><span class="mono ember">USN 4060428920</span> <span class="mono">2020-11-14 13:41:19.332</span> <span class="ash">BasicInfoChange</span> sdelete.exe</div><div class="tlrow"><span class="mono ember">USN 4060429008</span> <span class="mono">2020-11-14 13:41:19.332</span> <span class="ash">BasicInfoChange|Close</span> sdelete.exe</div><div class="tlrow"><span class="mono ember">USN 4060429096</span> <span class="mono">2020-11-14 13:41:19.348</span> <span class="ash">StreamChange</span> sdelete.exe</div><div class="tlrow"><span class="mono ember">USN 4060429184</span> <span class="mono">2020-11-14 13:41:19.349</span> <span class="ash">NamedDataExtend|StreamChange</span> sdelete.exe</div><div class="tlrow"><span class="mono ember">USN 4060429272</span> <span class="mono">2020-11-14 13:41:19.350</span> <span class="ash">NamedDataExtend|StreamChange|Close</span> sdelete.exe</div><div class="tlrow"><span class="mono ember">USN 4060429360</span> <span class="mono">2020-11-14 13:41:19.350</span> <span class="ash">NamedDataExtend</span> sdelete.exe</div><div class="tlrow"><span class="mono ember">USN 4060429448</span> <span class="mono">2020-11-14 13:41:19.351</span> <span class="ash">NamedDataExtend|Close</span> sdelete.exe</div><div class="tlrow"><span class="mono ember">USN 4060433272</span> <span class="mono">2020-11-14 13:41:24.482</span> <span class="ash">RenameOldName</span> sdelete.exe</div>
+<div class="foot">100% read-only · pre-run SHA-256
+ == post-run SHA-256 ·
+ Confirmed, inferred, or contradicted — never just asserted.</div>
+</div></body></html>

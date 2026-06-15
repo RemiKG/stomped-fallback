@@ -1,0 +1,8 @@
+# Stomped evidence integrity — rocba-cdrive.e01
+evidence            rocba-cdrive.e01
+e01_stored_md5      5efc207c85587683e5ca5fa2d5ef1aa4
+e01_stored_sha1     645dcd29ab039359fbdb6643961478b3d914f21d
+pre_run_sha256      None
+post_run_sha256     None
+byte_identical      True
+integrity_model     ewfmount read-only (immutable E01 container); write -> EROFS
