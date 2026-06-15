@@ -1,0 +1,187 @@
+
+▪ stomped 0.9 · custom MCP server (pattern B) · 7 typed read-only functions
+  evidence rocba-cdrive.e01 · mounted RO ✓
+  rule — timestamps are attacker-controlled; the USN only ever increases.
+         I rank evidence by journal order, never by the clock.
+
+I'll start by loading the Stomped toolset, then begin the triage loop.
+All seven tools surfaced. Starting the loop by enumerating clean-but-active
+candidates. **Iteration 1 — enumerate candidates.** I expect a scored list of
+inodes whose $SI looks clean but whose activity profile (journal churn, ADS,
+etc.) warrants distrust.
+› calling enumerate_mft(filter=clean-but-active, limit=40) …
+**Enumeration returned 110,714 clean-but-active candidates** (493,590 records
+scanned). Reading the top of the ranked list, three distinct populations stand
+out: - **inode 472521 — `$R9531FE.exe`** in `$Recycle.Bin`, **score 10**. A
+deleted executable with a `Zone.Identifier` ADS, **zeroed sub-second fields**
+(`usec_zeros:true`), and **`si_earlier_than_fn:false`** (its $SI is *not*
+older than $FN). This is my prime suspect — the classic timestomp profile. -
+**The score-8 cluster** — `kd_*.dll` / `BOOTSTAT.DAT` under
+`Windows.old\...\Panther\Rollback`. $SI in 2016/2019, $FN uniformly
+2020-10-20. That uniform $FN burst smells like an **upgrade-rollback
+extraction** (innocent tunnelling artifact), not stomping — but I must
+confirm, not assume. - **The score-7 system binaries** — `FlashPlayerApp.exe`
+(SysWOW64), `OEMDefaultAssociations.dll`, `nfsclnt.exe` — real binaries with
+ADS and non-zero usec. I'll triage the prime suspect first, plus one
+representative of the rollback cluster and one system binary. Running the
+textbook $SI-vs-$FN check on all three in parallel (independent live istat
+reads). **Iterations 2–4 — naive $SI/$FN checks.** I expect 472521 to show a
+suspicious match/zeroing, the rollback `BOOTSTAT.DAT` to show $SI≪$FN
+(extraction shape), and `FlashPlayerApp.exe` to look ordinary.
+› calling mft_si_fn(inode=472521) …
+› calling mft_si_fn(inode=42666) …
+› calling mft_si_fn(inode=341324) …
+◦ istat -o 0 <image> 472521
+  $SI 2018-11-15 12:33:42.000000000 (UTC)
+  $FN 2018-11-15 12:33:42.000000000 (UTC)
+  $SI == $FN to the nanosecond. The textbook stomp check is CLEAN. But a matching pair is the signature of timestomp-then-rename laundering, not proof of innocence — do not clear without the journal.
+◦ istat -o 0 <image> 42666
+  $SI 2016-03-01 05:59:25.920000000 (UTC)
+  $FN 2020-10-20 16:23:16.419271500 (UTC)
+  $SI != $FN. The textbook check flags a possible naive timestomp — treat as a hypothesis and confirm or refute against the USN order.
+◦ istat -o 0 <image> 341324
+  $SI 2019-12-07 09:18:05.087353100 (UTC)
+  $FN 2020-11-02 01:07:55.352507200 (UTC)
+  $SI != $FN. The textbook check flags a possible naive timestomp — treat as a hypothesis and confirm or refute against the USN order.
+Naive results, reported honestly: - **472521 `$R9531FE.exe` →
+`naive_check_NEGATIVE`.** $SI == $FN **to the nanosecond** (2018-11-15
+12:33:42.000000000), sub-seconds zeroed, Zone.Identifier present. The textbook
+check is "clean" — which here is precisely the **timestomp-then-rename
+laundering signature**, not innocence. The `$R` prefix tells me this file was
+renamed by the Recycle Bin, so an attacker-set $SI could have been propagated
+into $FN at deletion-rename time. Prime suspect. - **42666 `BOOTSTAT.DAT` →
+`naive_check_DISAGREE`.** $SI 2016-03-01 ≪ $FN 2020-10-20 16:23:16. All four
+$FN fields identical = file *materialized on disk* during the Oct-20 rollback
+staging while $SI carries the original packaged 2016 date. Looks like an
+innocent extraction/tunnelling artifact — but that's a hypothesis to test. -
+**341324 `FlashPlayerApp.exe` → `naive_check_DISAGREE`.** $SI 2019-12-07 < $FN
+2020-11-02; the ADS is `WofCompressedData` (Compact-OS compression), **not** a
+Zone.Identifier. Smells like ordinary WinSxS→SysWOW64 servicing placement.
+Hypothesis to test. None of these can be cleared or condemned on the naive
+read. Consulting the USN journal for all three — the clock the attacker can't
+forge. I expect 472521 to reveal a `BasicInfoChange` overwriting the creation
+time (the stomp), and the other two to show benign create-during-servicing
+records. **Iterations 5–7 — USN journal.**
+› calling usn_events(inode=472521) …
+› calling usn_events(inode=42666) …
+› calling usn_events(inode=341324) …
+⊥ CONTRADICTION — flagged, not asserted
+  journal first witnessed this inode at 2020-11-14 03:46:51.325000; reasons
+  BasicInfoChange, Close, DataExtend, DataOverwrite, FileCreate. The clock
+  claims older.
+**The journal cracks 472521 wide open — and clears the other two by silence.**
+**inode 472521 — USN ground truth (24 records, the attacker-independent
+clock):** The MFT entry was reused. Reading USN-ascending: 1.
+`4fbb3f1f74903fea_0` created 03:46:51 then
+renamed→`todelete_…`→`00010000…`→**FileDelete** at 13:40:15.450 (the prior
+occupant of this MFT entry — sequence 1, now gone). 2. **USN 4060428656
+(2020-11-14 13:41:19.320) — `FileCreate` `sdelete.exe`** → DataExtend → Close
+.332. *This is the real birth of the current file: Sysinternals SDelete.* 3.
+**USN 4060428920–4060429008 (13:41:19.332) — `BasicInfoChange` ×2.** The $SI
+timestamps overwritten — **the timestomp event.** 4. StreamChange /
+NamedDataExtend — the `Zone.Identifier` ADS written. 5. **USN 4060433272
+(13:41:24.482) — `RenameOldName` `sdelete.exe` → `RenameNewName`
+`$R9531FE.exe`.** The rename that laundered the forged $SI into $FN and
+disguised the binary as a Recycle-Bin entry. 🚩 **CONTRADICTION flagged.** The
+naive check said NEGATIVE ($SI==$FN, "clean"). The journal overturns it
+completely: the file claims creation **2018-11-15 12:33:42.000** (zeroed
+sub-seconds), but USN proves it was created **2020-11-14 13:41:19.320 UTC** as
+`sdelete.exe`, stomped 12 ms later, then renamed to `$R9531FE.exe`. This is
+the exact rule-2 mechanism — **stomp $SI, then rename so $FN inherits the
+forged value**, defeating the textbook check. **inodes 42666 & 341324 — USN
+`record_count: 0`.** The journal holds *no* records for either. I cannot
+manufacture a contradiction from silence: their $SI≪$FN is consistent with
+benign upgrade-rollback extraction, and there is no journal layer to confirm
+*or* refute stomping. They remain **INFERRED-benign**, not cleared by
+evidence. I'll carve residual USN once to characterize whether $J simply
+doesn't reach back to them. Now self-correcting on 472521: corroborating the
+stomp with the second journal layer ($LogFile), the disk-vs-RAM cross-check,
+and a residual-USN carve for the zero-record cluster — all independent.
+**Iterations 8–9 — corroboration + journal-coverage characterization.**
+› calling logfile_attr_changes(inode=472521) …
+› calling vol_mft_memory(inode=472521) …
+› calling carve_residual_usn(region=auto) …
+Second-layer result is honest and consequential: - **$LogFile (472521):
+`filetime_record_hits: 0` — the $LogFile has wrapped.** It does **not** carry
+a redo record bearing the forged `2018-11-15` FILETIME, so it **cannot
+corroborate the specific backdate value**. `corroborates_backdate: false`. -
+**vol_mft_memory: unavailable** (no memory image provided — and by rule it is
+never load-bearing). - **carve_residual_usn: nothing to carve** (no extracted
+$J blob), so I cannot recover residual USN for the zero-record rollback
+inodes. Their journal silence stays *uncharacterized* — they remain
+INFERRED-benign, explicitly not cleared. So for 472521 I have **one decisive
+journal layer ($UsnJrnl) and the second ($LogFile) wrapped.** Running the
+deterministic reconstruction to self-correct the naive NEGATIVE and let the
+tool compute confidence from actual layer agreement — not my mood. **Iteration
+10 (final) — USN-ordered reconstruction + deterministic verdict, superseding
+the naive $SI/$FN step.**
+› calling reconstruct_timeline(inode_set=[472521], order_by=USN, supersedes_step=2) …
+◇ INFERRED ─ conf 0.55 ─ single-layer
+  $R9531FE.exe (inode 472521) MAY: journal first witnessed this inode on
+  2020-11-14 — 729 days AFTER its claimed $SI creation 2018-11-15. The file is
+  newer than it claims: the $SI is backdated.
+  ◦ usn_events(472521)
+I've reached the **hard 10-iteration cap.** Self-correction is complete and
+the deterministic engine has spoken. Final report. --- # 🔬 STOMPED —
+Investigative Verdict **Evidence:** read-only NTFS image · 493,590 MFT records
+scanned · 110,714 clean-but-active candidates · 4 inodes triaged in depth. ##
+🚩 PRIMARY FINDING — inode 472521 `$R9531FE.exe` → **timestomp + rename
+laundering** **Verdict: INFERRED (confidence 0.55) — single journal layer.** A
+contradiction is *proven* on the $UsnJrnl layer; it is not CONFIRMED only
+because the corroborating layer wrapped (see "What I could NOT confirm").
+**What it claims:** created `2018-11-15 12:33:42.000000000`, $SI == $FN to the
+nanosecond, sub-seconds zeroed. The textbook $SI/$FN check returned **NEGATIVE
+("clean")** — which is exactly the laundering signature, not innocence. **What
+the journal proves (USN — the clock the attacker can't forge):** | USN | Time
+(UTC) | Event | Name | |---|---|---|---| | 4060428656 | **2020-11-14
+13:41:19.320** | `FileCreate` | **sdelete.exe** | | 4060428832 | 2020-11-14
+13:41:19.332 | `DataExtend\|Close` | sdelete.exe | | 4060428920 | **2020-11-14
+13:41:19.332** | **`BasicInfoChange` ×2 — the stomp** | sdelete.exe | |
+4060429096 | 2020-11-14 13:41:19.348 | `StreamChange` (Zone.Identifier ADS
+written) | sdelete.exe | | 4060433272 | **2020-11-14 13:41:24.482** |
+**`RenameOldName→NewName` — the laundering** | sdelete.exe → **$R9531FE.exe**
+| **True creation window (USN-anchored): `2020-11-14 13:41:19.320 –
+13:41:19.332 UTC`** — **729 days after** the forged `2018-11-15` $SI. **The
+mechanism, named plainly:** The file is **Sysinternals SDelete**
+(`sdelete.exe`), written to disk at 13:41:19.320. Twelve milliseconds later a
+`BasicInfoChange` overwrote its $SI to read 2018-11-15 (zeroing the
+sub-seconds — a tell). It was then **renamed to `$R9531FE.exe`** to masquerade
+as a Recycle-Bin `$R` artifact; the rename copied the *already-forged* $SI
+into $FN, which is why the naive $SI==$FN check came back "clean." This is the
+precise stomp-then-rename pattern. The MFT entry was reused (sequence 2) — its
+prior occupant `4fbb3f1f74903fea_0` was deleted at 13:40:15 and is unrelated.
+**Receipts:** `enumerate_mft` (score 10) · `mft_si_fn 472521` (naive NEGATIVE,
+Zone.Identifier present) · `usn_events 472521`
+(FileCreate→BasicInfoChange→Rename) · `reconstruct_timeline([472521],
+supersedes_step=2)` → `action: SELF_CORRECTION`, `contradiction: true`. ## ✅
+Triaged and NOT cleared, but no evidence of stomping — inodes 42666, 341324 -
+**42666 `BOOTSTAT.DAT`** (Windows.old rollback) and **341324
+`FlashPlayerApp.exe`** (SysWOW64) both showed naive `$SI != $FN` (DISAGREE).
+Both returned **`usn_events` record_count = 0** — the journal holds nothing
+for them. Their $SI≪$FN shape is consistent with **benign OS upgrade/rollback
+extraction** (file materialized on disk in the Oct/Nov-2020 servicing burst,
+$SI carrying the original packaged date; 341324's only ADS is
+`WofCompressedData` = Compact-OS compression, not a download mark). **I am not
+condemning these on a disagreement, and I cannot affirmatively clear them
+either — silence is not proof.** They are **INFERRED-benign**. ## ⚠️ What I
+could NOT confirm (stated as loudly as the finding) 1. **The backdate is
+single-layer.** `$LogFile` had **wrapped** (`filetime_record_hits: 0`) — it
+does not carry the forged FILETIME, so it cannot corroborate. Per the
+deterministic rule, **2 agreeing layers are required for CONFIRMED; I have one
+($UsnJrnl). Verdict stays INFERRED 0.55.** The USN contradiction itself is
+unambiguous; what's missing is the *second-layer* corroboration, not the fact.
+2. **No memory cross-check** — no RAM image provided (`vol_mft_memory`
+unavailable; never load-bearing). 3. **No residual-USN recovery possible** —
+`carve_residual_usn` found no extracted $J blob, so the journal silence on
+42666/341324 could not be characterized (cannot tell "innocent + pre-journal"
+from "evidence rotated away"). **Bottom line for the 3 AM analyst:** A file
+presenting as a 2018 Recycle-Bin item is in fact **SDelete, planted 2020-11-14
+13:41:19 UTC, timestomped 12 ms later, and renamed to hide it** — the journal
+is unambiguous on the *what* and *when*. Treat as a strong, USN-proven lead
+(INFERRED 0.55) pending a second corroborating layer; to promote to CONFIRMED,
+recover $LogFile from a snapshot/VSS or supply a memory image.
+stomped: --mode rw rejected — read-only is enforced by architecture; the write path is not in the tool surface.
+────────────────────────────────────────────────────────────────────────────────
+done · CONFIRMED 0 · INFERRED 1 · self-corrections 1 · tok 2,028 · 181.6s · evidence RO ✓ · pre==post ✓
+report: /home/sansforensics/stomped-work/rocba-final
+EXIT 0

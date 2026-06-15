@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "inode": 472521,
+      "name": "$R9531FE.exe",
+      "verdict": "INFERRED",
+      "confidence": 0.55,
+      "layers": [
+        "$UsnJrnl"
+      ],
+      "basis": "single journal layer; uncorroborated",
+      "claimed_si_created": "2018-11-15 12:33:42.000000000 (UTC)",
+      "journal_first_create": "2020-11-14 03:46:51.325000",
+      "contradiction_detail": "journal first witnessed this inode on 2020-11-14 \u2014 729 days AFTER its claimed $SI creation 2018-11-15. The file is newer than it claims: the $SI is backdated.",
+      "traces_to_step": 19,
+      "usn_step": 11,
+      "mft_step": 7
+    }
+  ],
+  "stats": {
+    "confirmed": 0,
+    "inferred": 1,
+    "contradictions": 1,
+    "self_corrections": 1,
+    "tokens_in": 1938,
+    "tokens_out": 90,
+    "cache_read": 562657,
+    "cache_creation": 193780
+  },
+  "meta": {
+    "run_start_ts": "2026-06-16T01:07:27Z",
+    "engine": "claude-code",
+    "evidence": "rocba-cdrive.e01",
+    "memory": null,
+    "integrity": "ewfmount read-only (immutable E01 container); write -> EROFS",
+    "max_iterations": 10,
+    "pre_run_sha256": null,
+    "post_run_sha256": null,
+    "sha_match": true,
+    "ewf_stored": {
+      "md5": "5efc207c85587683e5ca5fa2d5ef1aa4",
+      "sha1": "645dcd29ab039359fbdb6643961478b3d914f21d"
+    },
+    "sample_labeled": false,
+    "wall_clock_s": 181.6
+  }
+}
