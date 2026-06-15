@@ -1,0 +1,78 @@
+{
+  "findings": [
+    {
+      "inode": 39,
+      "name": "clean_report.txt",
+      "verdict": "CLEAN",
+      "confidence": 0.9,
+      "layers": [
+        "$UsnJrnl"
+      ],
+      "basis": "journal order corroborates the timestamps; no stomp",
+      "claimed_si_created": "2026-06-15 23:50:06.807119400 (UTC)",
+      "journal_first_create": "2026-06-15 23:50:06.807000",
+      "contradiction_detail": "journal order is consistent with the claimed creation",
+      "traces_to_step": 17,
+      "usn_step": 10,
+      "mft_step": 6
+    },
+    {
+      "inode": 40,
+      "name": "naive_stub.exe",
+      "verdict": "CONFIRMED",
+      "confidence": 0.8,
+      "layers": [
+        "$UsnJrnl",
+        "$LogFile"
+      ],
+      "basis": "two journal layers agree ($UsnJrnl + $LogFile)",
+      "claimed_si_created": "2019-01-02 03:04:05.000000000 (UTC)",
+      "journal_first_create": "2026-06-15 23:50:06.842000",
+      "contradiction_detail": "journal first witnessed this inode on 2026-06-15 \u2014 2721 days AFTER its claimed $SI creation 2019-01-02. The file is newer than it claims: the $SI is backdated.",
+      "traces_to_step": 18,
+      "usn_step": 11,
+      "mft_step": 7
+    },
+    {
+      "inode": 41,
+      "name": "payload.exe",
+      "verdict": "CONFIRMED",
+      "confidence": 0.8,
+      "layers": [
+        "$UsnJrnl",
+        "$LogFile"
+      ],
+      "basis": "two journal layers agree ($UsnJrnl + $LogFile)",
+      "claimed_si_created": "2018-11-15 12:33:42.000000000 (UTC)",
+      "journal_first_create": "2026-06-15 23:50:06.846000",
+      "contradiction_detail": "journal first witnessed this inode on 2026-06-15 \u2014 2769 days AFTER its claimed $SI creation 2018-11-15. The file is newer than it claims: the $SI is backdated.",
+      "traces_to_step": 19,
+      "usn_step": 12,
+      "mft_step": 8
+    }
+  ],
+  "stats": {
+    "confirmed": 2,
+    "inferred": 0,
+    "contradictions": 2,
+    "self_corrections": 2,
+    "tokens_in": 1936,
+    "tokens_out": 94,
+    "cache_read": 421716,
+    "cache_creation": 122731
+  },
+  "meta": {
+    "run_start_ts": "2026-06-16T01:11:55Z",
+    "engine": "claude-code",
+    "evidence": "stomped-sample.ntfs",
+    "memory": null,
+    "integrity": "bundled-but-real sample, opened read-only",
+    "max_iterations": 8,
+    "pre_run_sha256": "40aac0d5424051701cfa8617dc3fa1df60cda2648b4e8efc8bcfe02016bebc88",
+    "post_run_sha256": "40aac0d5424051701cfa8617dc3fa1df60cda2648b4e8efc8bcfe02016bebc88",
+    "sha_match": true,
+    "ewf_stored": null,
+    "sample_labeled": true,
+    "wall_clock_s": 92.3
+  }
+}

@@ -1,0 +1,169 @@
+
+▪ stomped 0.9 · custom MCP server (pattern B) · 7 typed read-only functions
+  evidence stomped-sample.ntfs  (bundled sample) · mounted RO ✓
+  rule — timestamps are attacker-controlled; the USN only ever increases.
+         I rank evidence by journal order, never by the clock.
+
+I'll start by surfacing the Stomped toolset, then triage each inode
+independently.
+Tools surfaced. Let me establish the baseline scan and run the naive
+$SI-vs-$FN check on all three inodes in parallel — these are independent, so I
+batch them. **Intent:** `enumerate_mft` to confirm these inodes show as
+"clean-but-active" (a triage signal, not a verdict), and `mft_si_fn` on each
+of 39/40/41 to get the naive hypothesis for each.
+› calling enumerate_mft(filter=clean-but-active) …
+› calling mft_si_fn(inode=39) …
+◦ istat -o 0 <image> 39
+  $SI 2026-06-15 23:50:06.807119400 (UTC)
+  $FN 2026-06-15 23:50:06.807119400 (UTC)
+  $SI == $FN to the nanosecond. The textbook stomp check is CLEAN. But a matching pair is the signature of timestomp-then-rename laundering, not proof of innocence — do not clear without the journal.
+› calling mft_si_fn(inode=40) …
+◦ istat -o 0 <image> 40
+  $SI 2019-01-02 03:04:05.000000000 (UTC)
+  $FN 2026-06-15 23:50:06.842931700 (UTC)
+  $SI != $FN. The textbook check flags a possible naive timestomp — treat as a hypothesis and confirm or refute against the USN order.
+› calling mft_si_fn(inode=41) …
+◦ istat -o 0 <image> 41
+  $SI 2018-11-15 12:33:42.000000000 (UTC)
+  $FN 2018-11-15 12:33:42.000000000 (UTC)
+  $SI == $FN to the nanosecond. The textbook stomp check is CLEAN. But a matching pair is the signature of timestomp-then-rename laundering, not proof of innocence — do not clear without the journal.
+Naive picture captured. Three distinct signatures already: - **39
+`clean_report.txt`** — $SI == $FN to the nanosecond, sub-second precision
+*present* (not zeroed). Naive NEGATIVE — but a matching pair is also the
+laundering signature, so the journal decides. - **40 `naive_stub.exe`** — $SI
+(2019, µs zeroed) != $FN (2026). Textbook naive-timestomp hypothesis. - **41
+`payload.exe`** — $SI == $FN == 2018-11-15, µs zeroed. Matching pair *plus*
+round zeros far in the past — the classic laundering tell. Journal decides.
+The naive check is only a hypothesis for each. Now I read the
+attacker-independent clock. **Intent:** `usn_events` on all three in parallel
+— I expect 40 to show a BasicInfoChange contradicting its 2019 $SI, and I want
+to see what 39 vs 41 show to separate genuinely-clean from laundered.
+› calling usn_events(inode=39) …
+⊥ CONTRADICTION — flagged, not asserted
+  journal first witnessed this inode at 2026-06-15 23:50:06.807000; reasons
+  Close, DataExtend, FileCreate. The clock claims older.
+› calling usn_events(inode=40) …
+⊥ CONTRADICTION — flagged, not asserted
+  journal first witnessed this inode at 2026-06-15 23:50:06.842000; reasons
+  BasicInfoChange, Close, DataExtend, FileCreate. The clock claims older.
+› calling usn_events(inode=41) …
+⊥ CONTRADICTION — flagged, not asserted
+  journal first witnessed this inode at 2026-06-15 23:50:06.846000; reasons
+  BasicInfoChange, Close, DataExtend, FileCreate, RenameNewName. The clock
+  claims older.
+The journal is decisive and the three diverge cleanly. Reading the
+attacker-independent clock: - **39** — journal: `FileCreate→DataExtend→Close`,
+all at `.807`, **no BasicInfoChange, no Rename**. The journal **agrees** with
+$SI/$FN. Genuinely clean. - **40** — journal: `FileCreate` at **2026-06-15
+23:50:06.842**, then 6× `BasicInfoChange` at `.891`. Name never changes.
+**CONTRADICTION**: $SI claims 2019-01-02 but the journal's real create is
+2026; the BasicInfoChange *is* the stomp. No rename → the forgery still shows
+in $FN. Naive timestomp. - **41** — journal: `FileCreate` as
+**tmp_payload.exe** at **2026-06-15 23:50:06.846**, 6× `BasicInfoChange`, then
+`RenameOldName tmp_payload.exe → RenameNewName payload.exe` at `.888`.
+**CONTRADICTION**: both $SI *and* $FN read 2018-11-15, but real create is
+2026. The rename regenerated $FN from the already-stomped $SI, which is
+exactly why the naive $SI==$FN check passed. Laundered. Now I corroborate with
+the second layer ($LogFile) and run `reconstruct_timeline` to self-correct
+where the journal overturns the naive reading. **Intent:**
+`logfile_attr_changes` ×3 as the independent second layer (CONFIRMED needs ≥2
+agreeing), and `reconstruct_timeline` per inode — superseding the naive
+`mft_si_fn` step for the two contradicted files. All independent → batched.
+› calling logfile_attr_changes(inode=39) …
+› calling logfile_attr_changes(inode=40) …
+› calling logfile_attr_changes(inode=41) …
+› calling reconstruct_timeline(inode_set=[39], order_by=USN) …
+› calling reconstruct_timeline(inode_set=[40], order_by=USN, supersedes_step=2) …
+┌─ CONFIRMED ────────────────────────────────────────── conf 0.80 ─┐
+│ naive_stub.exe (inode 40): journal first witnessed this inode on   │
+│ 2026-06-15 — 2721 days AFTER its claimed $SI creation 2019-01-02.  │
+│ The file is newer than it claims: the $SI is backdated.            │
+│ ▸ layers: $UsnJrnl + $LogFile                                              │
+│ ◦ reconstruct_timeline([40], order_by=USN)                                 │
+└──────────────────────────────────────────────────────────────────────────────┘
+stomped ▸ inode 40 ▸ layer 2/3 ▸ USN 552 ▸ verdict CONFIRMED ▸ tok 86 ▸ 0.0s ▸ evidence: RO ✓
+› calling reconstruct_timeline(inode_set=[41], order_by=USN, supersedes_step=3) …
+┌─ CONFIRMED ────────────────────────────────────────── conf 0.80 ─┐
+│ payload.exe (inode 41): journal first witnessed this inode on      │
+│ 2026-06-15 — 2769 days AFTER its claimed $SI creation 2018-11-15.  │
+│ The file is newer than it claims: the $SI is backdated.            │
+│ ▸ layers: $UsnJrnl + $LogFile                                              │
+│ ◦ reconstruct_timeline([41], order_by=USN)                                 │
+└──────────────────────────────────────────────────────────────────────────────┘
+stomped ▸ inode 41 ▸ layer 2/3 ▸ USN 552 ▸ verdict CONFIRMED ▸ tok 90 ▸ 0.0s ▸ evidence: RO ✓
+All three resolved deterministically in 3 triage iterations (cap was 8), each
+on two agreeing journal layers. $J was intact, so no residual carve needed;
+memory cross-check was unnecessary (never load-bearing). Here is the verdict.
+--- # STOMPED — Triptych Verdict (inodes 39 / 40 / 41) All three files claim
+creation in the past and all pass as "clean-but-active" on the surface. The
+journal — the monotonic USN clock the attacker cannot forge — separates them
+cleanly. **Every one was first witnessed at the same instant: 2026-06-15
+23:50:06.** That single fact is the ground truth against which each claimed
+date is judged. ## How the three differ | Inode | Name | Naive $SI vs $FN |
+Journal signature | True create (USN-anchored) | Verdict |
+|---|---|---|---|---|---| | **39** | `clean_report.txt` | $SI == $FN
+(sub-second precision intact) | FileCreate → DataExtend → Close only. **No**
+BasicInfoChange, **no** Rename | 2026-06-15 23:50:06.807 | **CLEAN** (0.90) |
+| **40** | `naive_stub.exe` | $SI (2019, µs-zeroed) **≠** $FN (2026) |
+FileCreate @ .842, then 6× **BasicInfoChange** @ .891. No rename | 2026-06-15
+23:50:06.842 | **CONFIRMED naive timestomp** (0.80) | | **41** | `payload.exe`
+| $SI == $FN == 2018-11-15 (µs-zeroed) | FileCreate as **`tmp_payload.exe`** @
+.846, 6× BasicInfoChange, then **Rename → `payload.exe`** @ .888 | 2026-06-15
+23:50:06.846 | **CONFIRMED laundered timestomp** (0.80) | ## The three
+readings in plain language **Inode 39 — genuinely clean.** $SI and $FN match
+to the nanosecond *with real sub-second precision* (`.807119400`, not a round
+zero). The naive check is NEGATIVE — and here that's the truth, because the
+journal *agrees*: three records, all FileCreate/DataExtend/Close at `.807`, no
+attribute rewrite, no rename. There is nothing for the journal to contradict,
+so no self-correction fired. This is the control. *(Caveat below.)* **Inode 40
+— naive timestomp, caught by $SI≠$FN and confirmed by the journal.** $SI was
+backdated to 2019-01-02 with zeroed microseconds — the classic forgery tell —
+while $FN still carries the real 2026 date. The attacker rewrote $SI but never
+renamed, so $FN never regenerated and the lie stayed visible. The journal
+proves it: the file was *born* at `.842` (2026), then six `BasicInfoChange`
+records at `.891` are the stomp itself — **2,721 days** after the date it now
+claims. SELF_CORRECTION fired (supersedes the naive step). **Inode 41 —
+laundered timestomp, the one that beat the textbook check.** $SI == $FN ==
+2018-11-15, so the naive check came back NEGATIVE — *clean-looking*. It is not
+clean. The journal shows the file created as **`tmp_payload.exe`** at `.846`
+(2026), stomped via six `BasicInfoChange` records, then **renamed**
+`tmp_payload.exe → payload.exe` at `.888`. The rename forced NTFS to
+regenerate $FN *from the already-stomped $SI* — which is precisely why $SI and
+$FN now agree on a false 2018 date. The rename pair
+(`RenameOldName`/`RenameNewName`) in the journal is the laundering
+fingerprint. Real birth was **2,769 days** after its claimed date.
+SELF_CORRECTION fired. **The headline:** 40 and 41 are the *same* attack
+(backdate the $SI) at two levels of sophistication. 40 left $FN telling the
+truth; 41 used a rename to launder $FN into agreement, defeating the
+$SI-vs-$FN check. Had I cleared 41 on the naive NEGATIVE — as rule 2 forbids —
+the laundered payload would have walked. ## Receipts (tool → fact) -
+`mft_si_fn(39/40/41)` — naive MACB pairs (istat). - `usn_events(39/40/41)` —
+the USN-ordered ground truth: 39 create-only; 40 BasicInfoChange, no rename;
+41 BasicInfoChange **+ tmp→payload rename**. -
+`logfile_attr_changes(39/40/41)` — independent **second layer**; redo records
+carry the suspect $SI FILETIME for 40 and 41. - `reconstruct_timeline([40],
+supersedes_step=2)` and `([41], supersedes_step=3)` — deterministic
+SELF_CORRECTION, both `contradiction:true`, both **two layers ($UsnJrnl +
+$LogFile) → CONFIRMED 0.80**. `([39])` → `contradiction:false` → CLEAN 0.90.
+## What I CONFIRMED vs what I could NOT - **CONFIRMED (≥2 journal layers
+each):** 40 is a naive timestomp; 41 is a rename-laundered timestomp; both
+truly created 2026-06-15 23:50:06, both backdated ~7.5 years. Deterministic,
+not asserted. - **CLEAN (single layer, 0.90):** 39's verdict rests on
+`$UsnJrnl` agreement plus absence of any stomp/rename record. Note one honest
+wrinkle: `logfile_attr_changes(39)` returned a raw
+`corroborates_backdate:true` heuristic flag — but `reconstruct_timeline`
+correctly reads it as **no contradiction**, because those $LogFile hits carry
+39's *genuine* $SI FILETIME (which matches its real birth). There is no
+discrepancy to corroborate. I did not over-promote 39 to "CONFIRMED clean" on
+that flag alone. - **NOT established (out of scope / not load-bearing):** I
+did not run the Volatility disk-vs-RAM check, so I cannot certify the on-disk
+MFT records were unaltered *post-capture* (the evidence is read-only, so this
+is a belt-and-suspenders gap, not a live risk). I did not recover or inspect
+the **content/intent** of `naive_stub.exe` or `payload.exe` — "payload" is a
+filename, not a malware determination. And the **actor and motive** behind the
+backdating are unknown; the journal proves the *what* and *when*, not the
+*who*.
+stomped: --mode rw rejected — read-only is enforced by architecture; the write path is not in the tool surface.
+────────────────────────────────────────────────────────────────────────────────
+done · CONFIRMED 2 · INFERRED 0 · self-corrections 2 · tok 2,030 · 92.3s · evidence RO ✓ · pre==post ✓
+report: /home/sansforensics/stomped-work/sample-final
